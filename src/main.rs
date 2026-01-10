@@ -1,5 +1,5 @@
 use axum::{
-    routing::{get}, Router,
+    routing::{get, post}, Router,
 };
 use tower_http::cors::{Any, CorsLayer};
 use sqlx::postgres::PgPoolOptions;
@@ -28,20 +28,21 @@ async fn main() -> Result<(), sqlx::Error> {
     let _ = sqlx::query(
         r#"
         CREATE TABLE IF NOT EXISTS products (
-            id serial,
-            name text,
-            price integer,
+            id SERIAL PRIMARY KEY,
+            name TEXT NOT NULL,
+            price INTEGER NOT NULL
+        );
         "#
     )
     .execute(&pool)
     .await;
 
     let app = Router::new()
-        .route("/", get(root))
+        .route("/", get(handlers::get_products))
+        .route("/api/products", get(handlers::get_products).post(handlers::create_products))
+        .route("/api/products/{id}", get(handlers::get_product_by_id).delete(handlers::delete_product))
         .with_state(pool)
         .layer(cors);
-
-
 
     tracing::debug!("Listening on {}", "0.0.0.0:3000");
     println!("Listening on {}", "0.0.0.0:3000");
@@ -53,7 +54,3 @@ async fn main() -> Result<(), sqlx::Error> {
 
 }
 
-
-async fn root() -> &'static str {
-    "Hello, World!"
-}
